@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Ocean Tic Tac Toe</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700;900&family=Raleway:wght@300;400;600&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --deep: #020c1b;
+      --ocean: #0a2342;
+      --mid: #0e3460;
+      --wave: #1a5276;
+      --bright: #1e8bc3;
+      --foam: #5dade2;
+      --pearl: #d6eaf8;
+      --white: #ffffff;
+      --gold: #f0c040;
+      --glow: rgba(30,139,195,0.45);
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      min-height: 100vh;
+      background: var(--deep);
+      font-family: 'Raleway', sans-serif;
+      color: var(--white);
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    /* Animated ocean background */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(ellipse at 20% 50%, rgba(14,52,96,0.6) 0%, transparent 60%),
+        radial-gradient(ellipse at 80% 20%, rgba(30,139,195,0.2) 0%, transparent 50%),
+        radial-gradient(ellipse at 60% 80%, rgba(10,35,66,0.8) 0%, transparent 50%),
+        linear-gradient(180deg, #020c1b 0%, #0a2342 50%, #020c1b 100%);
+      z-index: 0;
+    }
+
+    /* Floating bubbles */
+    .bubbles { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+    .bubble {
+      position: absolute;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.15), rgba(30,139,195,0.05));
+      border: 1px solid rgba(93,173,226,0.2);
+      animation: floatUp linear infinite;
+    }
+    @keyframes floatUp {
+      0%   { transform: translateY(110vh) scale(1); opacity: 0; }
+      10%  { opacity: 1; }
+      90%  { opacity: 0.5; }
+      100% { transform: translateY(-10vh) scale(1.1); opacity: 0; }
+    }
+
+    /* Wave at bottom */
+    .wave-container {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      height: 120px;
+      z-index: 0;
+      overflow: hidden;
+    }
+    .wave-svg { width: 200%; animation: waveMove 8s linear infinite; }
+    @keyframes waveMove { 0% { transform: translateX(0); } 100% { transform: translateX(-50%); } }
+
+    /* Main layout */
+    .container {
+      position: relative;
+      z-index: 1;
+      max-width: 700px;
+      margin: 0 auto;
+      padding: 40px 20px 120px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+    }
+
+    /* Header */
+    .header {
+      text-align: center;
+      margin-bottom: 36px;
+      animation: fadeSlideDown 0.8s ease forwards;
+    }
+    @keyframes fadeSlideDown {
+      from { opacity: 0; transform: translateY(-30px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .logo {
+      font-family: 'Cinzel', serif;
+      font-size: clamp(2rem, 6vw, 3.2rem);
+      font-weight: 900;
+      letter-spacing: 0.1em;
+      background: linear-gradient(135deg, var(--white) 30%, var(--foam) 60%, var(--pearl) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      text-shadow: none;
+      filter: drop-shadow(0 0 18px rgba(93,173,226,0.5));
+    }
+    .logo span { color: var(--foam); -webkit-text-fill-color: var(--foam); }
+
+    .subtitle {
+      font-size: 0.85rem;
+      letter-spacing: 0.35em;
+      text-transform: uppercase;
+      color: var(--foam);
+      margin-top: 6px;
+      opacity: 0.8;
+    }
+
+    /* Score panel */
+    .scoreboard {
+      display: flex;
+      gap: 16px;
+      margin-bottom: 28px;
+      animation: fadeSlideDown 0.9s ease 0.1s both;
+    }
+    .score-card {
+      background: linear-gradient(135deg, rgba(14,52,96,0.8), rgba(10,35,66,0.9));
+      border: 1px solid rgba(93,173,226,0.25);
+      border-radius: 16px;
+      padding: 14px 28px;
+      text-align: center;
+      min-width: 110px;
+      backdrop-filter: blur(10px);
+      transition: border-color 0.3s, box-shadow 0.3s;
+    }
+    .score-card.active-player {
+      border-color: var(--foam);
+      box-shadow: 0 0 20px rgba(93,173,226,0.3), inset 0 0 20px rgba(93,173,226,0.05);
+    }
+    .score-label {
+      font-size: 0.7rem;
+      letter-spacing: 0.25em;
+      text-transform: uppercase;
+      color: var(--foam);
+      opacity: 0.7;
+    }
+    .score-symbol {
+      font-family: 'Cinzel', serif;
+      font-size: 1.5rem;
+      font-weight: 700;
+      margin: 4px 0 2px;
+    }
+    .score-symbol.x-color { color: var(--foam); }
+    .score-symbol.o-color { color: var(--gold); }
+    .score-num {
+      font-size: 1.6rem;
+      font-weight: 600;
+      color: var(--white);
+    }
+    .draws-card { min-width: 80px; }
+
+    /* Status message */
+    .status {
+      font-family: 'Cinzel', serif;
+      font-size: 1.1rem;
+      letter-spacing: 0.1em;
+      color: var(--pearl);
+      margin-bottom: 24px;
+      min-height: 30px;
+      text-align: center;
+      animation: fadeSlideDown 0.9s ease 0.15s both;
+      transition: color 0.3s;
+    }
+    .status.win { color: var(--gold); filter: drop-shadow(0 0 8px rgba(240,192,64,0.6)); }
+    .status.draw { color: var(--foam); }
+
+    /* Game board */
+    .board-wrapper {
+      position: relative;
+      animation: fadeSlideDown 1s ease 0.2s both;
+    }
+
+    .board-glow {
+      position: absolute;
+      inset: -20px;
+      background: radial-gradient(ellipse, rgba(30,139,195,0.15) 0%, transparent 70%);
+      border-radius: 50%;
+      pointer-events: none;
+    }
+
+    .board {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      padding: 20px;
+      background: linear-gradient(135deg, rgba(14,52,96,0.5), rgba(2,12,27,0.7));
+      border: 1px solid rgba(93,173,226,0.2);
+      border-radius: 24px;
+      backdrop-filter: blur(16px);
+      box-shadow:
+        0 0 60px rgba(30,139,195,0.12),
+        0 20px 60px rgba(2,12,27,0.5),
+        inset 0 1px 0 rgba(255,255,255,0.05);
+    }
+
+    .cell {
+      width: clamp(90px, 22vw, 130px);
+      height: clamp(90px, 22vw, 130px);
+      background: linear-gradient(135deg, rgba(26,82,118,0.4), rgba(10,35,66,0.6));
+      border: 1.5px solid rgba(93,173,226,0.18);
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-family: 'Cinzel', serif;
+      font-size: clamp(2rem, 6vw, 3rem);
+      font-weight: 900;
+      transition: all 0.25s ease;
+      position: relative;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    .cell::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at 50% 0%, rgba(93,173,226,0.12), transparent 70%);
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+
+    .cell:hover:not(.taken) {
+      border-color: rgba(93,173,226,0.5);
+      background: linear-gradient(135deg, rgba(30,139,195,0.25), rgba(14,52,96,0.6));
+      transform: translateY(-3px) scale(1.03);
+      box-shadow: 0 8px 24px rgba(30,139,195,0.25);
+    }
+    .cell:hover:not(.taken)::before { opacity: 1; }
+
+    .cell.taken { cursor: default; }
+
+    .cell.x-mark {
+      color: var(--foam);
+      text-shadow: 0 0 20px rgba(93,173,226,0.8), 0 0 40px rgba(93,173,226,0.4);
+      border-color: rgba(93,173,226,0.4);
+      background: linear-gradient(135deg, rgba(30,139,195,0.2), rgba(14,52,96,0.6));
+      animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+    }
+
+    .cell.o-mark {
+      color: var(--gold);
+      text-shadow: 0 0 20px rgba(240,192,64,0.8), 0 0 40px rgba(240,192,64,0.4);
+      border-color: rgba(240,192,64,0.35);
+      background: linear-gradient(135deg, rgba(240,192,64,0.12), rgba(14,52,96,0.6));
+      animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+    }
+
+    .cell.winner {
+      animation: winPulse 0.6s ease infinite alternate;
+      border-color: var(--gold) !important;
+    }
+
+    @keyframes popIn {
+      0%   { transform: scale(0) rotate(-10deg); opacity: 0; }
+      100% { transform: scale(1) rotate(0deg); opacity: 1; }
+    }
+    @keyframes winPulse {
+      from { box-shadow: 0 0 10px rgba(240,192,64,0.3); }
+      to   { box-shadow: 0 0 30px rgba(240,192,64,0.8), 0 0 60px rgba(240,192,64,0.3); }
+    }
+
+    /* Controls */
+    .controls {
+      display: flex;
+      gap: 14px;
+      margin-top: 28px;
+      animation: fadeSlideDown 1s ease 0.3s both;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .btn {
+      font-family: 'Cinzel', serif;
+      font-size: 0.8rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      padding: 13px 28px;
+      border-radius: 50px;
+      border: none;
+      cursor: pointer;
+      transition: all 0.25s ease;
+      position: relative;
+      overflow: hidden;
+    }
+    .btn::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(255,255,255,0.1), transparent);
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+    .btn:hover::after { opacity: 1; }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--bright), var(--wave));
+      color: var(--white);
+      box-shadow: 0 4px 20px rgba(30,139,195,0.4);
+    }
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 28px rgba(30,139,195,0.55);
+    }
+
+    .btn-secondary {
+      background: transparent;
+      color: var(--foam);
+      border: 1.5px solid rgba(93,173,226,0.4);
+    }
+    .btn-secondary:hover {
+      background: rgba(93,173,226,0.1);
+      border-color: var(--foam);
+      transform: translateY(-2px);
+    }
+
+    /* Mode selector */
+    .mode-selector {
+      display: flex;
+      gap: 0;
+      background: rgba(10,35,66,0.6);
+      border: 1px solid rgba(93,173,226,0.2);
+      border-radius: 50px;
+      padding: 4px;
+      margin-bottom: 24px;
+      animation: fadeSlideDown 0.85s ease 0.05s both;
+    }
+    .mode-btn {
+      font-family: 'Raleway', sans-serif;
+      font-size: 0.78rem;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      padding: 9px 22px;
+      border-radius: 50px;
+      border: none;
+      cursor: pointer;
+      background: transparent;
+      color: rgba(93,173,226,0.6);
+      transition: all 0.3s;
+    }
+    .mode-btn.active {
+      background: linear-gradient(135deg, var(--bright), var(--wave));
+      color: var(--white);
+      box-shadow: 0 2px 12px rgba(30,139,195,0.4);
+    }
+
+    /* Footer */
+    .footer {
+      margin-top: 40px;
+      font-size: 0.7rem;
+      letter-spacing: 0.2em;
+      color: rgba(93,173,226,0.35);
+      text-transform: uppercase;
+      animation: fadeSlideDown 1s ease 0.4s both;
+    }
+
+    /* Ripple on click */
+    .ripple {
+      position: absolute;
+      border-radius: 50%;
+      background: rgba(93,173,226,0.3);
+      transform: scale(0);
+      animation: rippleAnim 0.5s linear;
+      pointer-events: none;
+    }
+    @keyframes rippleAnim {
+      to { transform: scale(4); opacity: 0; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Floating bubbles -->
+<div class="bubbles" id="bubbles"></div>
+
+<!-- Wave -->
+<div class="wave-container">
+  <svg class="wave-svg" viewBox="0 0 1440 80" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+    <path d="M0,40 C180,80 360,0 540,40 C720,80 900,0 1080,40 C1260,80 1440,20 1440,40 L1440,80 L0,80 Z" fill="rgba(14,52,96,0.4)"/>
+    <path d="M0,55 C200,20 400,70 600,45 C800,20 1000,65 1200,45 C1300,35 1380,50 1440,55 L1440,80 L0,80 Z" fill="rgba(10,35,66,0.5)"/>
+  </svg>
+</div>
+
+<div class="container">
+  <!-- Header -->
+  <div class="header">
+    <div class="logo">Ocean <span>✕○</span> Tide</div>
+    <div class="subtitle">⚓ Tic Tac Toe ⚓</div>
+  </div>
+
+  <!-- Mode -->
+  <div class="mode-selector">
+    <button class="mode-btn active" id="pvp-btn" onclick="setMode('pvp')">👥 2 Players</button>
+    <button class="mode-btn" id="ai-btn" onclick="setMode('ai')">🤖 vs AI</button>
+  </div>
+
+  <!-- Scoreboard -->
+  <div class="scoreboard">
+    <div class="score-card active-player" id="score-x">
+      <div class="score-label">Player X</div>
+      <div class="score-symbol x-color">✕</div>
+      <div class="score-num" id="score-x-num">0</div>
+    </div>
+    <div class="score-card draws-card" id="score-draw">
+      <div class="score-label">Draws</div>
+      <div class="score-symbol" style="color:var(--pearl);font-size:1rem">～</div>
+      <div class="score-num" id="score-draw-num">0</div>
+    </div>
+    <div class="score-card" id="score-o">
+      <div class="score-label" id="o-label">Player O</div>
+      <div class="score-symbol o-color">○</div>
+      <div class="score-num" id="score-o-num">0</div>
+    </div>
+  </div>
+
+  <!-- Status -->
+  <div class="status" id="status">Player X's Turn — Make Your Move!</div>
+
+  <!-- Board -->
+  <div class="board-wrapper">
+    <div class="board-glow"></div>
+    <div class="board" id="board">
+      <div class="cell" data-index="0" onclick="handleClick(0)"></div>
+      <div class="cell" data-index="1" onclick="handleClick(1)"></div>
+      <div class="cell" data-index="2" onclick="handleClick(2)"></div>
+      <div class="cell" data-index="3" onclick="handleClick(3)"></div>
+      <div class="cell" data-index="4" onclick="handleClick(4)"></div>
+      <div class="cell" data-index="5" onclick="handleClick(5)"></div>
+      <div class="cell" data-index="6" onclick="handleClick(6)"></div>
+      <div class="cell" data-index="7" onclick="handleClick(7)"></div>
+      <div class="cell" data-index="8" onclick="handleClick(8)"></div>
+    </div>
+  </div>
+
+  <!-- Controls -->
+  <div class="controls">
+    <button class="btn btn-primary" onclick="resetGame()">🌊 New Game</button>
+    <button class="btn btn-secondary" onclick="resetScores()">Reset Scores</button>
+  </div>
+
+  <div class="footer">Built with Ocean & Code ⚓</div>
+</div>
+
+<script>
+  // ─── OOP: Player Class ───────────────────────────────────────────
+  class Player {
+    constructor(name, symbol, isAI = false) {
+      this.name = name;
+      this.symbol = symbol;
+      this.isAI = isAI;
+      this.score = 0;
+    }
+    incrementScore() { this.score++; }
+    resetScore() { this.score = 0; }
+  }
+
+  // ─── OOP: Board Class ────────────────────────────────────────────
+  class Board {
+    constructor() {
+      this.cells = Array(9).fill(null);
+      this.winningCombos = [
+        [0,1,2],[3,4,5],[6,7,8],
+        [0,3,6],[1,4,7],[2,5,8],
+        [0,4,8],[2,4,6]
+      ];
+    }
+    reset() { this.cells = Array(9).fill(null); }
+    isCellEmpty(index) { return this.cells[index] === null; }
+    setCell(index, symbol) { this.cells[index] = symbol; }
+    checkWinner() {
+      for (let combo of this.winningCombos) {
+        const [a, b, c] = combo;
+        if (this.cells[a] && this.cells[a] === this.cells[b] && this.cells[a] === this.cells[c]) {
+          return { winner: this.cells[a], combo };
+        }
+      }
+      return null;
+    }
+    isDraw() { return this.cells.every(c => c !== null) && !this.checkWinner(); }
+    getEmptyCells() { return this.cells.map((c,i) => c === null ? i : null).filter(i => i !== null); }
+  }
+
+  // ─── OOP: AI Class (Minimax) ─────────────────────────────────────
+  class AIPlayer {
+    getBestMove(board, aiSymbol, humanSymbol) {
+      let bestScore = -Infinity, bestMove = -1;
+      for (let i of board.getEmptyCells()) {
+        board.cells[i] = aiSymbol;
+        let score = this._minimax(board, 0, false, aiSymbol, humanSymbol);
+        board.cells[i] = null;
+        if (score > bestScore) { bestScore = score; bestMove = i; }
+      }
+      return bestMove;
+    }
+    _minimax(board, depth, isMax, aiSym, humSym) {
+      const result = board.checkWinner();
+      if (result) return result.winner === aiSym ? 10 - depth : depth - 10;
+      if (board.isDraw()) return 0;
+      if (isMax) {
+        let best = -Infinity;
+        for (let i of board.getEmptyCells()) {
+          board.cells[i] = aiSym;
+          best = Math.max(best, this._minimax(board, depth+1, false, aiSym, humSym));
+          board.cells[i] = null;
+        }
+        return best;
+      } else {
+        let best = Infinity;
+        for (let i of board.getEmptyCells()) {
+          board.cells[i] = humSym;
+          best = Math.min(best, this._minimax(board, depth+1, true, aiSym, humSym));
+          board.cells[i] = null;
+        }
+        return best;
+      }
+    }
+  }
+
+  // ─── OOP: Game Controller ────────────────────────────────────────
+  class Game {
+    constructor() {
+      this.board = new Board();
+      this.ai = new AIPlayer();
+      this.players = [new Player('Player X', 'X'), new Player('Player O', 'O')];
+      this.draws = 0;
+      this.currentIndex = 0;
+      this.gameOver = false;
+      this.mode = 'pvp';
+    }
+    get current() { return this.players[this.currentIndex]; }
+    get opponent() { return this.players[1 - this.currentIndex]; }
+    setMode(mode) {
+      this.mode = mode;
+      if (mode === 'ai') {
+        this.players[1] = new Player('Ocean AI', 'O', true);
+        this.players[1].score = game.players[1]?.score || 0;
+      } else {
+        this.players[1] = new Player('Player O', 'O', false);
+        this.players[1].score = game.players[1]?.score || 0;
+      }
+    }
+    makeMove(index) {
+      if (this.gameOver || !this.board.isCellEmpty(index)) return false;
+      this.board.setCell(index, this.current.symbol);
+      return true;
+    }
+    switchTurn() { this.currentIndex = 1 - this.currentIndex; }
+    checkEnd() {
+      const result = this.board.checkWinner();
+      if (result) {
+        this.gameOver = true;
+        this.current.incrementScore();
+        return { type: 'win', combo: result.combo };
+      }
+      if (this.board.isDraw()) {
+        this.gameOver = true;
+        this.draws++;
+        return { type: 'draw' };
+      }
+      return null;
+    }
+    reset() { this.board.reset(); this.currentIndex = 0; this.gameOver = false; }
+    resetScores() {
+      this.players.forEach(p => p.resetScore());
+      this.draws = 0;
+    }
+  }
+
+  // ─── UI Controller ───────────────────────────────────────────────
+  let game = new Game();
+
+  function setMode(mode) {
+    game.setMode(mode);
+    document.getElementById('pvp-btn').classList.toggle('active', mode === 'pvp');
+    document.getElementById('ai-btn').classList.toggle('active', mode === 'ai');
+    document.getElementById('o-label').textContent = mode === 'ai' ? 'Ocean AI' : 'Player O';
+    resetGame();
+  }
+
+  function handleClick(index) {
+    if (game.gameOver || !game.board.isCellEmpty(index)) return;
+    if (game.mode === 'ai' && game.currentIndex === 1) return;
+    playMove(index);
+    if (!game.gameOver && game.mode === 'ai' && game.currentIndex === 1) {
+      setTimeout(aiMove, 420);
+    }
+  }
+
+  function aiMove() {
+    if (game.gameOver) return;
+    const move = game.ai.getBestMove(game.board, 'O', 'X');
+    if (move !== -1) playMove(move);
+  }
+
+  function playMove(index) {
+    if (!game.makeMove(index)) return;
+    renderCell(index, game.current.symbol);
+    const end = game.checkEnd();
+    if (end) {
+      if (end.type === 'win') {
+        highlightWinners(end.combo);
+        setStatus(`${game.current.name} Wins! 🏆`, 'win');
+      } else {
+        setStatus("It's a Draw! 🌊", 'draw');
+      }
+      updateScores();
+    } else {
+      game.switchTurn();
+      setStatus(`${game.current.name}'s Turn — Make Your Move!`);
+      updateActivePlayer();
+    }
+  }
+
+  function renderCell(index, symbol) {
+    const cell = document.querySelector(`[data-index="${index}"]`);
+    cell.textContent = symbol === 'X' ? '✕' : '○';
+    cell.classList.add('taken', symbol === 'X' ? 'x-mark' : 'o-mark');
+    addRipple(cell);
+  }
+
+  function addRipple(cell) {
+    const r = document.createElement('span');
+    r.className = 'ripple';
+    r.style.width = r.style.height = '60px';
+    r.style.left = '50%'; r.style.top = '50%';
+    r.style.marginLeft = r.style.marginTop = '-30px';
+    cell.appendChild(r);
+    setTimeout(() => r.remove(), 600);
+  }
+
+  function highlightWinners(combo) {
+    combo.forEach(i => {
+      document.querySelector(`[data-index="${i}"]`).classList.add('winner');
+    });
+  }
+
+  function setStatus(msg, cls = '') {
+    const s = document.getElementById('status');
+    s.textContent = msg;
+    s.className = 'status ' + cls;
+  }
+
+  function updateScores() {
+    document.getElementById('score-x-num').textContent = game.players[0].score;
+    document.getElementById('score-o-num').textContent = game.players[1].score;
+    document.getElementById('score-draw-num').textContent = game.draws;
+  }
+
+  function updateActivePlayer() {
+    document.getElementById('score-x').classList.toggle('active-player', game.currentIndex === 0);
+    document.getElementById('score-o').classList.toggle('active-player', game.currentIndex === 1);
+  }
+
+  function resetGame() {
+    game.reset();
+    document.querySelectorAll('.cell').forEach(c => {
+      c.textContent = '';
+      c.className = 'cell';
+    });
+    setStatus(`Player X's Turn — Make Your Move!`);
+    updateActivePlayer();
+  }
+
+  function resetScores() {
+    game.resetScores();
+    updateScores();
+    resetGame();
+  }
+
+  // ─── Spawn bubbles ───────────────────────────────────────────────
+  const bubbleContainer = document.getElementById('bubbles');
+  for (let i = 0; i < 18; i++) {
+    const b = document.createElement('div');
+    b.className = 'bubble';
+    const size = Math.random() * 40 + 10;
+    b.style.cssText = `
+      width:${size}px; height:${size}px;
+      left:${Math.random()*100}%;
+      animation-duration:${Math.random()*12+8}s;
+      animation-delay:${Math.random()*10}s;
+    `;
+    bubbleContainer.appendChild(b);
+  }
+</script>
+</body>
+</html>
